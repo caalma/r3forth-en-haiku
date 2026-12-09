@@ -16,7 +16,7 @@ The r3forth virtual machine and the debug build are compiled from the `r3evm` fo
 
 Applications written in R3forth must currently be launched from the `r3` folder with `r3hai` and the path to the r3 file. For example: `r3hai r3/term/torus.r3`.
 
-They can also be compiled using the `compile.sh` script. For example: `compile r3/demo/lorenz3d.r3`.
+They can also be compiled using the `compile.sh` script. For example: `compile.sh r3/demo/lorenz3d.r3`.
 
 
 # What works

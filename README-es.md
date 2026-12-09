@@ -16,7 +16,7 @@ La máquina virtual de r3forth y el debug se compilan desde la carpeta `r3evm` u
 
 Las aplicaciones programadas con R3forth actualmente deben invocarse desde la carpeta `r3` con `r3hai` y la el path al archivo r3. Por ejemplo: `r3hai r3/term/torus.r3`.
 
-También pueden compilarse utilizando el script `compile.sh`. Por ejemplo: `compile r3/demo/lorenz3d.r3`.
+También pueden compilarse utilizando el script `compile.sh`. Por ejemplo: `compile.sh r3/demo/lorenz3d.r3`.
 
 
 # Lo que si funciona
