@@ -18,6 +18,7 @@ Applications written in R3forth must currently be launched from the `r3` folder 
 
 They can also be compiled using the `compile.sh` script. For example: `compile.sh r3/demo/lorenz3d.r3`.
 
+---
 
 # What works
 + Almost all terminal programs.
