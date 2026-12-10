@@ -237,7 +237,7 @@ void main() {
 	
 |-----------------
 :glinit
-	"voxel gl" 1000 500 SDLinitGL
+	"voxel gl" 1024 600 SDLinitGL
 	glInfo
 	GL_DEPTH_TEST glEnable 
 	GL_CULL_FACE glEnable	

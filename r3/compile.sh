@@ -6,7 +6,7 @@ uso() {
     printf 'Uso: %s [--preserve-temp] archivo.r3\n' "${0##*/}"
 }
 
-# --- Parseo de argumentos ---
+# --- Parseo de argumentos
 preserve_temp=0
 programa=""
 
@@ -20,7 +20,7 @@ for arg in "$@"; do
             exit 0
             ;;
         -*)
-            printf 'Error: opcion desconocida: %s\n' "$arg" >&2
+            printf 'Error: opción desconocida: %s\n' "$arg" >&2
             uso >&2
             exit 1
             ;;
@@ -35,7 +35,7 @@ for arg in "$@"; do
     esac
 done
 
-# --- Validaciones (antes de escribir nada) ---
+# --- Validaciones
 if [ -z "$programa" ]; then
     printf 'Error: falta la ruta al programa.\n' >&2
     uso >&2
@@ -60,36 +60,41 @@ for req in r3/d4/r3plain.r3 r3/d4/r3comp4.r3; do
 done
 
 if ! command -v r3hai >/dev/null 2>&1; then
-    printf 'Error: r3hai no esta en el PATH.\n' >&2
+    printf 'Error: r3hai no está en el PATH.\n' >&2
     exit 1
 fi
 
-# --- Compilacion ---
+# --- Compilación
 # Asignar programa
 printf '%s' "$programa" > mem/menu.mem
 
 # Convertir a assembler
 r3hai r3/d4/r3plain.r3
 
-# Generar binario (se elimina un r3forth previo para no reutilizar un binario viejo)
-rm -f -- r3forth
+# Generar binario
+rm -f -- r3forth  # para no reutilizar un binario viejo
 r3hai r3/d4/r3comp4.r3
 
 if [ ! -f r3forth ]; then
-    printf 'Error: la compilacion no genero r3forth.\n' >&2
+    printf 'Error: la compilación no genero r3forth.\n' >&2
     exit 1
 fi
 
 # Renombrar al nombre del programa
 destino="$(basename -- "$programa" .r3)"
 if [ "$destino" != "r3forth" ]; then
+    if [ -d "$destino" ]; then
+        destino="${destino}_"
+    fi
     mv -- r3forth "$destino"
 fi
 
-# Limpieza de temporales de compilacion
+# Limpieza de temporales de compilación
 if [ "$preserve_temp" -eq 0 ]; then
     rm -f -- asm/{code_pic.asm,set.asm,code.asm,data.asm,r3nasmhai.o}
     rm -f -- mem/{menu.mem,plain.r3}
 else
     printf 'Temporales preservados en asm/ y mem/.\n'
 fi
+
+printf '\nBinario generado: %s\n' "$destino"

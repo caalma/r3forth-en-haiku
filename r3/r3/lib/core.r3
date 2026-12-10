@@ -148,6 +148,18 @@
 |MAC|	48 +
 	;
 
+| Haiku struct stat: size 32, atime 48, mtime 64, ctime 80, crtime 96
+|HAI|::fileisize | -- size
+|HAI|	'fileatrib 32 + @ ;
+|HAI|::fileijul | -- jul
+|HAI|	'fileatrib 64 + @ 86400 / 2440588 + ;
+|HAI|::filecreatetime | -- 'time ; creation time (Haiku has it)
+|HAI|	'fileatrib 96 + ;
+|HAI|::filelastactime | -- 'time
+|HAI|	'fileatrib 48 + ;
+|HAI|::filelastwrtime | -- 'time
+|HAI|	'fileatrib 64 + ;
+
 #sit 0 0
 
 ::filetimeD | 'time -- 'timedate ; convert a time address (file*time) to local date and time, read it with date.* and time.* (shared buffer)
@@ -164,6 +176,9 @@
 |RPI| 11 +
 |MAC| 21 +               | when _DARWIN_FEATURE_64_BIT_INODE is set !
 	;
+|HAI|::FNAME | adr -- adrname ; Haiku: struct dirent { dev_t d_dev; dev_t d_pdev; ino_t d_ino; ino_t d_pino; ushort d_reclen; char d_name[]; }
+|HAI|	26 + ; | the |LIN| version (19 +) is also active in Haiku: this definition replaces it
+
 
 ::FDIR | adr -- 1/0 ; 1 if the directory entry is a directory
 |WIN| @ 4 >>
@@ -181,6 +196,12 @@
 |LIN|	0? ( ; ) dirfd over FNAME 'st 0 libc-fstatat drop ;
 |MAC|:statent | ent -- ent/0 ; fill 'st for the entry
 |MAC|	0? ( ; ) dirfd over FNAME 'st 0 libc-fstatat drop ;
+
+|HAI|:statent | ent -- ent/0 ; fill 'st for the entry. The fd comes from dirp: dirfd is shared by the recursive scans, dirp is saved and restored
+|HAI|	0? ( ; ) dirp libc-dirfd over FNAME 'st 0 libc-fstatat drop ;
+
+|HAI|::FDIR | adr -- 1/0 ; Haiku: struct dirent has no d_type, the type is in the st_mode of the stat of the current entry ('st, from statent)
+|HAI|	drop 'st 16 + d@ $f000 and $4000 =? ( drop 1 ; ) drop 0 ; | S_IFMT and S_IFDIR (= is the compare of strings here)
 
 | struct stat offsets: LIN x86_64 size 48 atime 72 mtime 88 ctime 104
 |                      MAC (64bit inode) atime 32 mtime 48 ctime 64 birth 80 size 96
@@ -208,6 +229,16 @@
 |LIN|	drop 'st 88 + libc-localtime 
 |MAC|	drop 'st 48 + libc-localtime
 	;
+
+| Haiku struct stat (x86_64): st_mode 16, st_size 32, st_atim 48, st_mtim 64, st_ctim 80, st_crtim 96 (creation)
+|HAI|::FSIZEF | adr -- sizebytes
+|HAI|	drop 'st 32 + @ ;
+|HAI|::FCREADT | adr -- 'timedate ; creation date (Haiku has it)
+|HAI|	drop 'st 96 + libc-localtime ;
+|HAI|::FLASTDT | adr -- 'timedate
+|HAI|	drop 'st 48 + libc-localtime ;
+|HAI|::FWRITEDT | adr -- 'timedate
+|HAI|	drop 'st 64 + libc-localtime ;
 
 ::findata | -- adr ; address of the data of the directory search
 |WIN|	'fdd 

@@ -42,30 +42,30 @@
 :infowav | adr
 	d@+ "allocate %d" uiLabel
 	4 + | align
-	@+ "buffer %h" uiLabel	
-	d@+ "len %h" uiLabel	
+	@+ "buffer %h" uiLabel
+	d@+ "len %h" uiLabel
 	c@+ $ff and "vol %d" uiLabel
 	drop
 	;
-	
+
 :wavlen | chunk -- len
 	16 + d@ ;
-	
+
 |---------- copy and change length music chunk
 :interpolate | posscr possam -- possrc value
-	w@+ swap w@ 
+	w@+ swap w@
 	pick2 $ffff and 	| v1 v0 p
 	rot pick2 - *. + ;
-	
+
 :changepitch | lendes adrdes lensrc adrsrc -- adrdesend
 	>b 16 << pick2 /	| lendes adrdes adv ; b:scr
 	rot pick2 + 		| adrdes adv endadrdes
 	rot 0 swap			| adv endadrdes 0 adrdes
-	( pick2 <? swap		| adv enda nowa pos 
-		dup 16 >> 1 << b> + 
+	( pick2 <? swap		| adv enda nowa pos
+		dup 16 >> 1 << b> +
 		interpolate		| adv enda nowa pos v
 		rot w!+			| adv enda pos nowa'
-		swap pick3 +	| adv enda nowa' pos' 
+		swap pick3 +	| adv enda nowa' pos'
 		swap ) 2drop nip ;
 
 :changelen | lendes adrdes adrsrc -- adrend
@@ -73,14 +73,14 @@
 	dup 16 + swap !+	| INI BUFFER
 	over swap d!+		| LEN WAV
 	128 swap c!+ 3 +	| lendes adrdes
-	b@+ db@ swap		| lendes adrdes lensrc adrscr 
+	b@+ db@ swap		| lendes adrdes lensrc adrscr
 	changepitch ;
 
 |------------------------------------------
 #notes 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
 
 :makenotes
-	chunk wavlen 
+	chunk wavlen
 	12 3 * 3 << 'frec + @  | len fa ; c2 first note
 	'notes >a				| len fa note
 	chunk a!+
@@ -88,7 +88,7 @@
 		dup "generate %d note" .println
 		12 3 * over + 3 << 'frec + @ | len fa n fra
 		2over rot */ | len fa n largo | len fa frac */ -->largo
-		here a!+ 
+		here a!+
 		here chunk changelen 'here !
 		1 + ) 3drop ;
 
@@ -97,24 +97,24 @@
 
 :playdn | n --
 	dup 'playn + c@ 1? ( 2drop ; ) drop
-	dup 3 << 'notes + @ -1 swap 0 -1 Mix_PlayChannelTimed 1 << 1 or 
+	dup 3 << 'notes + @ -1 swap 0 -1 Mix_PlayChannelTimed 1 << 1 or
 	swap 'playn + c! ;
 
 :playup | n --
-	dup 'playn + c@ 0? ( 2drop ; ) 
+	dup 'playn + c@ 0? ( 2drop ; )
 	1 >> 100 Mix_FadeOutChannel | 100 ms for avoid clicks
 	0 swap 'playn + c! ;
 
 #keyw ( 0 2 4 5 7 9 11 12 14 16 17 19 21 23 	-1 )
 #keyb (  1 3 0 6 8 10 0  13 15 0  18 20 22 		-1 )
-	
+
 :colork
-	dup 'playn + c@ 
+	dup 'playn + c@
 	0? ( $404040 nip ; )
 	$e4bed3 nip ;
-	
+
 :pressk | n x y --
-	pick2 'playn + c@ 
+	pick2 'playn + c@
 	1? ( drop ; ) drop
 	$0 color
 	over 1 + over 46 +
@@ -123,26 +123,26 @@
 :bkey | n --
 	0? ( drop ; )
 	colork color
-	over 'keyb - 
+	over 'keyb -
 	5 << 116 + 100
 	2dup 30 50 frect
 	pressk
 	$0 color
 	30 50 rect
 	drop ;
-	
+
 :colork
-	dup 'playn + c@ 
+	dup 'playn + c@
 	0? ( $fefefe nip ; )
 	$7cd9e9 nip ;
-	
+
 :pressk | n x y --
-	pick2 'playn + c@ 
+	pick2 'playn + c@
 	1? ( drop ; ) drop
 	$808080 color
 	over 1 + over 96 +
 	30 4 frect ;
-	
+
 :wkey | n --
 	colork color
 	over 'keyw -
@@ -162,26 +162,26 @@
 :main
 	uiStart
 	$0 cls
-	
+
 	font1 txfont
 	0.05 %h uiN
 	"Simple PIANO" uiLabelC
 |	chunk infowav
 |	$ff00 color chunk viewave
-	
+
 	drawkeys
-	
+
 	SDLredraw
 	SDLkey
 	>esc< =? ( exit )
 	<q> =? ( 0 playdn ) <2> =? ( 1 playdn )
 	<w> =? ( 2 playdn ) <3> =? ( 3 playdn )
-	<e> =? ( 4 playdn ) 
-	<r> =? ( 5 playdn ) <5> =? ( 6 playdn ) 
+	<e> =? ( 4 playdn )
+	<r> =? ( 5 playdn ) <5> =? ( 6 playdn )
 	<t> =? ( 7 playdn ) <6> =? ( 8 playdn )
 	<y> =? ( 9 playdn ) <7> =? ( 10 playdn )
 	<u> =? ( 11 playdn )
-	
+
 	<z> =? ( 12 playdn ) <s> =? ( 13 playdn )
 	<x> =? ( 14 playdn ) <d> =? ( 15 playdn )
 	<c> =? ( 16 playdn )
@@ -192,12 +192,12 @@
 
 	>q< =? ( 0 playup ) >2< =? ( 1 playup )
 	>w< =? ( 2 playup ) >3< =? ( 3 playup )
-	>e< =? ( 4 playup ) 
-	>r< =? ( 5 playup ) >5< =? ( 6 playup ) 
+	>e< =? ( 4 playup )
+	>r< =? ( 5 playup ) >5< =? ( 6 playup )
 	>t< =? ( 7 playup ) >6< =? ( 8 playup )
 	>y< =? ( 9 playup ) >7< =? ( 10 playup )
 	>u< =? ( 11 playup )
-	
+
 	>z< =? ( 12 playup ) >s< =? ( 13 playup )
 	>x< =? ( 14 playup ) >d< =? ( 15 playup )
 	>c< =? ( 16 playup )
@@ -206,19 +206,19 @@
 	>n< =? ( 21 playup ) >j< =? ( 22 playup )
 	>m< =? ( 23 playup )
 	drop ;
-	
+
 :init
 	"media/ttf/Roboto-Medium.ttf" 24 txload 'font1 !
 	44100 $8010 1 1024 Mix_OpenAudio | minimal buffer for low latency
-	|"media/snd/piano-c.mp3" 
-	"media/snd/DX7-Bass-c2.mp3" 
+	|"media/snd/piano-c.mp3"
+	"media/snd/DX7-Bass-C2.mp3"
 	mix_loadWAV 'chunk !
 	makenotes
 	;
 
-: 
+:
 	"Resample wav" 1024 600 SDLinitR
 	init
 	'main SDLshow
-	SDLquit 	
+	SDLquit
 ;

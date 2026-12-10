@@ -19,16 +19,16 @@
 #xc #yc #nc -1
 
 :inipiles
-	'deck 0 64 15 * cfill 
+	'deck 0 64 15 * cfill
 	'deck 1+ >a
 	0 ( 52 <? dup $80 or ca!+ 1+ ) drop
 	52 'deck c! ;
 
-:chg | a b -- 
+:chg | a b --
 	over c@ over c@ | a b a@ b@
 	swap rot c! 	| a b@
 	swap c! ;
-		
+
 :shuffle
 	'deck 1+ >a
 	0 ( 52 <?
@@ -45,16 +45,16 @@
 |--- stack of cards (until 127 places)
 :pushc	| n 'adr --
 	dup -rot c@+ + c! 1 swap c+! ;
-	
-:popc | 'adr -- n 
+
+:popc | 'adr -- n
 	-1 over c+! c@+ + c@ ;
-	
+
 :getc | 'adr -- n
-	c@+ 1- + c@ ;	
+	c@+ 1- + c@ ;
 
 :getcnt | 'adr -- cnt
 	c@ ;
-	
+
 |-------
 :face
 	$80 and? ( 6 >> $1 and 52 + ; )
@@ -76,22 +76,22 @@
 			'deck popc
 			pick2 ]table pushc
 			1+ ) drop
-		dup ]table dup popc $80 xor swap pushc 
+		dup ]table dup popc $80 xor swap pushc
 		1+ ) drop
 	'deck
 	( dup c@ 1? drop
 		dup popc
-		'stock pushc 
+		'stock pushc
 		) 2drop ;
-	
+
 |-------
 :drawpile | x y 'pila --
 	ab[ >a
-	ca@+ ( 1? 	| x y M 
-		ca@+  
+	ca@+ ( 1? 	| x y M
+		ca@+
 		pick3 int. pick3 int. rot xyndrawcard
 		swap 0.5 + swap
-		1- ) 3drop 
+		1- ) 3drop
 	]ba ;
 
 |----
@@ -101,38 +101,38 @@
 	nc 13 /mod	| suit nro
 	rot 1+ <>? ( 3drop -1 ; ) drop
 	<>? ( drop -1 ; ) drop 0 ;
-	
+
 | suit 0-n 1-r 2-r 3-n
 :onTable? | n -- 0/1
 	]table dup c@ 0? ( 2drop nc 13 mod 12 - ; ) drop
-	getc -? ( ; ) 
+	getc -? ( ; )
 	13 /mod
 	nc 13 /mod | suit nro suit nro
 	rot 1- <>? ( 3drop -1 ; ) drop
-	1+ swap 1+ xor $2 and $2 xor 
+	1+ swap 1+ xor $2 and $2 xor
 	; | 1+ -> %1x red, %0x black
 
 ::drawpiledrag | x y --
 	ab[
 	'dragp >a
-	ca@+ ( 1? 	| x y M 
-		ca@+  
+	ca@+ ( 1? 	| x y M
+		ca@+
 		pick3 pick3 rot 1.2 swap xyndrawcardz
 		swap 18 + swap
-		1- ) 3drop 	
+		1- ) 3drop
 	]ba ;
 
-|--------------------	
+|--------------------
 :resetgame
-	inipiles 
-	shuffle 
+	inipiles
+	shuffle
 	dealCards ;
 
 :backstock
 	'waste c@ ( 1?
 		'waste popc $80 or 'stock pushc
 		1- ) drop ;
-		
+
 :clkstock
 	'stock getcnt 0? ( drop backstock ; ) drop
 	'stock popc $80 nand | flip
@@ -141,28 +141,28 @@
 |---- drag
 :drgclear
 	0 'dragp c! -1 'nc ! ;
-	
+
 :drgmove
 	sdlx 'xc ! sdly 'yc ! ;
-	
-:dwnWaste	
+
+:dwnWaste
 	'waste getcnt 0? ( drop ; ) drop
 	'waste popc dup 'nc !
 	'dragp pushc
 	drgMove ;
-	
+
 :backtowaste
-	nc 'waste pushc 
+	nc 'waste pushc
 	drgClear ;
-	
+
 :tofund | n --
 	dup onFoundation? 1? ( 2drop backtowaste ; ) drop
 	]foundation nc swap pushc
 	drgClear ;
-	
-:upWaste	
-	mdrag 
-	-? ( drop backtowaste ; ) 
+
+:upWaste
+	mdrag
+	-? ( drop backtowaste ; )
 	4 <? ( tofund ; )
 	4 - | table
 	dup onTable? 1? ( 2drop backtoWaste ; ) drop
@@ -178,14 +178,14 @@
 	-? ( ; )
 	over 'dragp c!
 	'dragp 1+ ntable c@+ + pick3 - pick3 cmove  | dsc
-	
-	ntable c@+ + pick2 - 
+
+	ntable c@+ + pick2 -
 	pick2 ( 1? swap dup c@ $40 or swap c!+ swap 1- ) 2drop | mark hide
-	
+
 	ntable 'ftable ! | src
 	ntable 'dtable ! | des
-	'dragp 1+ c@ 'nc ! 
-	drgmove 
+	'dragp 1+ c@ 'nc !
+	drgmove
 	;
 
 :backpile | cnt card -- cnt cart
@@ -194,86 +194,86 @@
 	dtable c@+ + 'dragp 1+ pick2 cmove
 	dtable c+!
 	drgClear ;
-	
+
 :dwnFund | cnt card -- cnt cart
 	'dragp c@ 1 >? ( drop backpile ; ) drop
-	'dragp popc 
+	'dragp popc
 	dup onFoundation? 1? ( 2drop backpile ; ) drop
 	]foundation nc swap pushc
 	drgClear ;
-	
+
 :upTable | cnt card -- cnt cart
-	mdrag -? ( drop backpile ; ) 
-	4 <? ( drop dwnFund ; ) 
-	4 - 
+	mdrag -? ( drop backpile ; )
+	4 <? ( drop dwnFund ; )
+	4 -
 	dup onTable? 1? ( 2drop backpile ; ) drop
 	]table 'dtable !
 	backpile ;
-	
+
 :ckTable | cnt card -- cnt cart
 	over 1 <>? ( drop ; ) drop
 	ntable
 	dup getc +? ( 2drop ; ) drop
 	dup popc $80 xor swap pushc ;
-	
+
 :drawpilemouse | x y 'pila --
 	dup 'ntable !
 	ab[ >a
-	ca@+ ( 1? 	| x y M 
-		ca@+  
+	ca@+ ( 1? 	| x y M
+		ca@+
 		pick3 int. 25 - pick3 int. 40 - 50 80 uiBox uiZoneW
 		'ckTable uiClk
 		'upTable uiUp
 		'drgmove uiSel
-		'dwnTable uiDwn 
+		'dwnTable uiDwn
 		pick3 int. pick3 int. rot xyndrawcard
 		swap 18.0 + swap
-		1- ) 3drop 
-	]ba ;	
-	
+		1- ) 3drop
+	]ba ;
+
 :game
 	uiStart
 	$6600 cls
 	$ffffff txrgb 10 4 txat "R3 Solitaire" txprint
-	
+
 	$3f00 color
-	55 40 50 80 uiBox uiZoneW 8 uiRFill 
+	55 40 50 80 uiBox uiZoneW 8 uiRFill
 	'clkstock uiClk
 	80.0 80.0 'stock drawpile
 
 	135 40 50 80 uiBox uiZoneW 8 uiRFill
-	'dwnWaste uiDwn 
+	'dwnWaste uiDwn
 	'drgmove uiSel
 	'upWaste uiUp
 	160.0 80.0 'waste drawpile
-	
+
 	0 ( 4 <?
-		dup 100 * 325 + 40 50 80 uiBox uiZoneW 
-		dup uiPlace 8 uiRFill		
+		dup 100 * 325 + 40 50 80 uiBox uiZoneW
+		dup uiPlace 8 uiRFill
 		dup 100.0 * 350.0 + | X
 		80.0 | Y
 		pick2 ]foundation drawpile
 		1+ ) drop
 	0 ( 7 <?
-		dup 100 * 75 + 160 50 400 uiBox uiZoneW 
+		dup 100 * 75 + 160 50 400 uiBox uiZoneW
 		dup 4 + uiPlace |8 miRfill
 		dup 100.0 * 100.0 +  | X
 		200.0 |y
 		pick2 ]table drawpilemouse
-		1+ ) drop 
+		1+ ) drop
 
 	nc +? ( xc yc drawpiledrag ) drop
 
 	SDLredraw
-	SDLkey 
+	SDLkey
 	>esc< =? ( exit )
 	drop ;
-	
+
 :	|<<<<<<<<<<<<<<<<<<
 	"Solitaire" 800 600 SDLinit
 	50 80 "media/img/cards.png" ssload 'sprites !
-	"media/ttf/roboto-bold.ttf" 24 txload dup txfont 'font !
+	"media/ttf/Roboto-bold.ttf" 24 txload dup txfont 'font !
 	resetgame
 	'game SDLshow
-	SDLquit 
+	SDLquit
 	;
