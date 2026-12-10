@@ -33,19 +33,19 @@ Los archivos de la carpeta `r3evm/r3/` son copias de los de `r3/r3/`, no son los
 Para dar soporte en Haiku:
 
     ./r3/r3/lib/posix/hai-term.r3
-    ./r3/repl/replgen.r3
-    .r3/d4/r3comp4.r3
-    .r3/d4/r3ide.r3
-    .r3/d4/r3token.r3
-    .r3/lib/console.r3
-    .r3/lib/core.r3
+    ./r3/r3/repl/replgen.r3
+    ./r3/r3/d4/r3comp4.r3
+    ./r3/r3/d4/r3ide.r3
+    ./r3/r3/d4/r3token.r3
+    ./r3/r3/lib/console.r3
+    ./r3/r3/lib/core.r3
 
 Por ajustes de nombres de archivos debido a case-sensitive:
 
-    r3/audio/piano.r3
-    r3/games/solitaire.r3
-    r3/opengl/base/08-fullshadeobj.r3
-    r3/opengl/base/13-text ttf.r3
+    ./r3/r3/audio/piano.r3
+    ./r3/r3/games/solitaire.r3
+    ./r3/r3/opengl/base/08-fullshadeobj.r3
+    ./r3/r3/opengl/base/13-text ttf.r3
 
 **Archivos nuevos**
 
