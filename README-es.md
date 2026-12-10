@@ -25,10 +25,10 @@ También pueden compilarse utilizando el script `compile.sh`. Por ejemplo: `comp
 + Casi todos los programas SDL2.
 + Casi todos los de OpenGl.
 + Compilación nativa con Nasm.
++ Lectura de lista de archivos del sistema.
 
 # Lo que aún no funciona
 + Algunas animaciones.
-+ Lectura de lista de archivos del sistema, utilizado en main.r3.
 + Existen unos warnings en la compilación de r3.cpp y de r3d.cpp
 + r3haid - compila pero falla en la ejecución.
 
