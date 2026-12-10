@@ -27,9 +27,10 @@ También pueden compilarse utilizando el script `compile.sh`. Por ejemplo: `comp
 + Compilación nativa con Nasm.
 + Lectura de lista de archivos del sistema.
 + main.r3
++ Animaciones.
 
 # Lo que aún no funciona
-+ Algunas animaciones.
++ Síntesis de sonido.
 + Existen unos warnings en la compilación de r3.cpp y de r3d.cpp
 + r3haid - compila pero falla en la ejecución.
 

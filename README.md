@@ -26,10 +26,11 @@ They can also be compiled using the `compile.sh` script. For example: `compile.s
 + Almost all OpenGL programs.
 + Native compilation with Nasm.
 + Reading the system file list.
++ Animations.
 + main.r3
 
 # What doesn't work yet
-+ Some animations.
++ Sound synthesis.
 + There are some warnings when compiling r3.cpp and r3d.cpp.
 + r3haid - it compiles but fails at runtime.
 
