@@ -52,6 +52,7 @@ Por ajustes de nombres de archivos debido a case-sensitive:
 Para resolver particularidades de la terminal en Haiku:
 
     ./r3/r3/lib/posix/hai-term.r3
+    ./r3/r3/term/keys.r3
 
 
 Propios para compilación nativa en Haiku, y automatización de la compilación desde consola:

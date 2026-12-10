@@ -388,13 +388,17 @@
 	0 .emit outbuf swap strcpy .cl ;
 
 |------------------------------
+#r3exe 0	| executable of r3 for r3run
+: | in Haiku the lines |LIN| and |HAI| are both active: each one only sets r3exe, the last one wins ( a string left on the stack by each line would break r3run )
+|WIN|	"r3 " 'r3exe !
+|LIN|	"./r3lin " 'r3exe !
+|HAI|	"./r3hai " 'r3exe !
+|MAC|	"./r3mac " 'r3exe !
+|RPI|	"./r3rpi " 'r3exe !
+	;
+
 ::r3run | "" -- ; run the program "" with the r3 executable of the system and wait for it to end
-	here
-|WIN|	"r3 "
-|LIN|	"./r3lin "
-|HAI|	"./r3hai "
-|MAC|	"./r3mac "
-|RPI|	"./r3rpi "
+	here r3exe
 	,s swap 34 ,c ,s 34 ,c 0 ,c
 	dup sys 'here ! ;
 

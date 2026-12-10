@@ -25,6 +25,9 @@
 |MAC|	4 'te libc-clock_gettime drop |4 constant CLOCK_MONOTONIC_RAW
 |MAC|	'te @+ 1000 * swap @ 1000000/ +
 	;
+|HAI|::msec | -- msec ; Haiku: CLOCK_MONOTONIC is 0 ( 4 is not a clock of Haiku )
+|HAI|	0 'te libc-clock_gettime drop
+|HAI|	'te @+ 1000 * swap @ 1000000/ + ;
 		
 #aux	
 :32>64 32 << 32 >> ;
@@ -83,6 +86,20 @@
 |MAC|	-rot libc-write drop
 |MAC|	r> libc-close drop 
 	;
+
+| Haiku: O_CREAT is $200, O_TRUNC $400, O_APPEND $800 ( Linux: $40 $200 $400 ): save = WRONLY|CREAT|TRUNC $601, append = WRONLY|CREAT|APPEND $a01
+|HAI|::save | 'from cnt "filename" -- ; write cnt bytes from 'from to a file (created or truncated)
+|HAI|	0? ( 3drop ; )
+|HAI|	$601 $1a4 libc-open 32>64 -? ( 3drop ; )
+|HAI|	dup >r
+|HAI|	-rot libc-write drop
+|HAI|	r> libc-close drop ;
+|HAI|::append | 'from cnt "filename" -- ; append cnt bytes from 'from to a file (created if missing)
+|HAI|	0? ( 3drop ; )
+|HAI|	$a01 $1a4 libc-open 32>64 -? ( 3drop ; )
+|HAI|	dup >r
+|HAI|	-rot libc-write drop
+|HAI|	r> libc-close drop ;
 
 
 ::delete | "filename" -- ; delete the file

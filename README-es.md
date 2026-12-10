@@ -26,6 +26,7 @@ También pueden compilarse utilizando el script `compile.sh`. Por ejemplo: `comp
 + Casi todos los de OpenGl.
 + Compilación nativa con Nasm.
 + Lectura de lista de archivos del sistema.
++ main.r3
 
 # Lo que aún no funciona
 + Algunas animaciones.

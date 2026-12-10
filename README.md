@@ -26,6 +26,7 @@ They can also be compiled using the `compile.sh` script. For example: `compile.s
 + Almost all OpenGL programs.
 + Native compilation with Nasm.
 + Reading the system file list.
++ main.r3
 
 # What doesn't work yet
 + Some animations.
