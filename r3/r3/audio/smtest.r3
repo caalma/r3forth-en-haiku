@@ -85,5 +85,6 @@
 	i0 smI!
 	
 	'main SDLshow
+	smquit
 	SDLquit 
 ;

@@ -403,4 +403,5 @@
 	0 'fxlistcnt !
 	putlist
 	'game SDLshow
+	smquit
 	SDLquit ;

@@ -9,6 +9,9 @@
 #audevice 
 #auspec * 32
 
+:opendevice | -- id					| 0 if it fails (SDL_GetError says why)
+	0 0 'auspec 0 0 SDL_OpenAudioDevice ;
+
 ::sminit | -- ..
 	aurate $8010 2 1024 Mix_OpenAudio | minimal buffer for low latency
 
@@ -18,7 +21,10 @@
 	2048	'auspec 8 + w! |samples: 2048 frame buffer
 	0		'auspec 16 + ! |callback: null (push mode)
 
-	0 0 'auspec 0 0 SDL_OpenAudioDevice 'audevice !
+	opendevice 0? ( drop						| in some drivers (Haiku...) there is only one default device and the mixer (sdl2mixer.r3) took it:
+		Mix_CloseAudio Mix_CloseAudio Mix_CloseAudio	| free it (the mixer counts the opens) and try again. Then isample (mix_loadWAV) can not load files
+		opendevice )
+	'audevice !
 	audevice 0 SDL_PauseAudioDevice
 	;	
 	
@@ -89,5 +95,6 @@ $ffffff color
 	
 	sminit
 	'main SDLshow
-	
+	audevice dup 1 SDL_PauseAudioDevice SDL_CloseAudioDevice	| Haiku: close the audio before quitting
+	SDLquit
 ;

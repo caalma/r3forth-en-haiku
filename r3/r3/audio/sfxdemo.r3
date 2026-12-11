@@ -279,6 +279,7 @@
 		) drop
 	.Reset .cls .masb .showc .flush
 	dump
-	.flush .free ;
+	.flush .free
+	smend ;						| Haiku: close the audio and SDL or the program hangs on exit
 
 : main ;

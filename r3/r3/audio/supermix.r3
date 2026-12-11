@@ -153,8 +153,11 @@
 
 |------------------- RUN
 ##aurate 44100 |48000 |
-#audevice 
+##audevice 
 #auspec * 32
+
+:opendevice | -- id					| 0 if it fails (SDL_GetError says why)
+	0 0 'auspec 0 0 SDL_OpenAudioDevice ;
 
 ::sminit | -- ..
 	'instr 'instr> !					| tabla de instrumentos vacia
@@ -166,7 +169,10 @@
 	2048	'auspec 8 + w! |samples: 2048 frame buffer
 	0		'auspec 16 + ! |callback: null (push mode)
 
-	0 0 'auspec 0 0 SDL_OpenAudioDevice 'audevice !
+	opendevice 0? ( drop						| in some drivers (Haiku...) there is only one default device and the mixer (sdl2mixer.r3) took it:
+		Mix_CloseAudio Mix_CloseAudio Mix_CloseAudio	| free it (the mixer counts the opens) and try again. Then isample (mix_loadWAV) can not load files
+		opendevice )
+	'audevice !
 	audevice 0 SDL_PauseAudioDevice
 	
 	1.0 16 << aurate / 'dt ! 
@@ -202,12 +208,29 @@
 ##smtick 0				| hook: 'palabra 'smtick ! ; se ejecuta antes de generar cada bloque de 2048 muestras
 :runtick smtick 1? ( ex ; ) drop ;
 
+::smquit | -- ; close the audio device (it can be called twice)
+	audevice 0? ( drop ; )
+	dup 1 SDL_PauseAudioDevice			| paused: the audio thread does not take the mixer lock while the device closes
+	SDL_CloseAudioDevice 0 'audevice ! ;
+
+::smend | -- ; for programs without window (terminal): close the audio and quit SDL
+	smquit SDL_Quit ;
+
+| In Haiku SDL_Quit (and the exit of the program) hangs if the audio device is still open: SDLquit closes it first.
+| Every program that includes supermix.r3 (gamesfx, chipa, fxdemo ...) gets this SDLquit instead of the one of sdl2.r3.
+::SDLquit | -- ; close the audio, destroy the renderer and the window and quit SDL
+	smquit
+	SDLrenderer SDL_DestroyRenderer
+	SDL_windows SDL_DestroyWindow
+	SDL_Quit ;
+
 ::smmaster! | v --		| volumen general 0..1.0
 	'master_volume ! ;
 
 ##smqueue 8192			| bytes en cola por debajo de los cuales smupdate genera otro bloque (latencia maxima = smqueue + 8192)
 
 ::smupdate | Queue audio: hasta 4 bloques por llamada
+	audevice 0? ( drop ; ) drop			| the device did not open: nothing to do
 	4 ( 1? 1-
 		audevice SDL_GetQueuedAudioSize smqueue >=? ( 2drop ; ) drop
 		runtick

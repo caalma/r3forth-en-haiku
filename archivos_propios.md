@@ -47,12 +47,25 @@ Por ajustes de nombres de archivos debido a case-sensitive:
     ./r3/r3/opengl/base/08-fullshadeobj.r3
     ./r3/r3/opengl/base/13-text ttf.r3
 
+Ajustes que evitan evitan bloqueo al salir y falta de salida de audio (generalmente cuando es sintetizado) :
+
+    ./r3/r3/audio/bytebeat.r3
+    ./r3/r3/audio/fxdemo.r3
+    ./r3/r3/audio/sfxdemo.r3
+    ./r3/r3/audio/sfxtest.r3
+    ./r3/r3/audio/smtest.r3
+    ./r3/r3/audio/supermix.r3
+
 **Archivos nuevos**
 
 Para resolver particularidades de la terminal en Haiku:
 
     ./r3/r3/lib/posix/hai-term.r3
     ./r3/r3/term/keys.r3
+
+Diagnóstico de uso de recursos de audio:
+
+    ./r3/r3/audio/audiodiag.r3
 
 
 Propios para compilación nativa en Haiku, y automatización de la compilación desde consola:
