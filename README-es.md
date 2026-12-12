@@ -28,9 +28,11 @@ También pueden compilarse utilizando el script `compile.sh`. Por ejemplo: `comp
 + Lectura de lista de archivos del sistema.
 + main.r3
 + Animaciones.
++ Programs de r3dv. Aunque muy lentos porque una funciones OpenGL deben recrearse.
++ Síntesis de sonido.
 
 # Lo que aún no funciona
-+ Síntesis de sonido.
++ Integrarción completa con OpenGL nativo.
 + Existen unos warnings en la compilación de r3.cpp y de r3d.cpp
 + r3haid - compila pero falla en la ejecución.
 

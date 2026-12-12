@@ -78,6 +78,7 @@
 #sys-glDeleteFramebuffers
 #sys-glGenerateMipmap
 #sys-glClipControl
+#sys-glGetIntegerv #sys-glTexStorage2D #sys-glapi
 
 | --- API Wrappers ---
 ::glClearBufferfv sys-glClearBufferfv sys3 drop ;
@@ -197,17 +198,86 @@
 ::glMapBufferRange sys-glMapBufferRange sys4 ;
 
 ::glClearNamedFramebufferfv sys-glClearNamedFramebufferfv sys4 drop ;
-::glCreateFramebuffers sys-glCreateFramebuffers sys2 drop ;
-::glCreateTextures sys-glCreateTextures sys3 drop ;
-::glTextureStorage2D sys-glTextureStorage2D sys5 drop ;
-::glTextureParameteri sys-glTextureParameteri sys3 drop ;	| texture pname param --
-::glNamedFramebufferTexture sys-glNamedFramebufferTexture sys4 drop ;
+| ================================================================
+| Haiku: SDL_GL_GetProcAddress only finds the symbols that libGL.so exports, and the functions of OpenGL 4.5
+| (glCreateTextures, glClipControl ...) are not there although the driver (Mesa) has them. glproc asks SDL first
+| and then _glapi_get_proc_address (the function table of Mesa) in the libraries where it can be.
+| If a function is still missing the DSA ones used by r3dv are emulated with the classic functions (below).
+| NOTE: in this VM sysN has to follow the variable directly ( sys-glX sysN ): it can not be inside a conditional block.
+:glapi.try | "lib" --
+	sys-glapi 1? ( 2drop ; ) drop
+	loadlib 1? ( "_glapi_get_proc_address" getproc 'sys-glapi ! ; ) drop ;
+
+#glapiok 0
+:glapi.ini | --
+	glapiok 1? ( drop ; ) drop 1 'glapiok !
+	"libGL.so" glapi.try
+	"libglapi.so" glapi.try
+	"libglapi.so.0" glapi.try
+	"/boot/system/add-ons/opengl/Software Pipe" glapi.try ;
+
+::glproc | "name" -- address ; 0 if it does not exist
+	dup SDL_GL_GetProcAddress 1? ( swap drop ; ) drop
+	glapi.ini
+	sys-glapi 0? ( 2drop 0 ; ) drop
+	sys-glapi sys1 ;				| sysN has to follow the variable directly
+
+::glapiaddr | -- addr ; address of _glapi_get_proc_address (0 = not found, see glproc)
+	glapi.ini sys-glapi ;
+
+::glGetIntegerv sys-glGetIntegerv sys2 drop ;		| pname 'data --
+::glTexStorage2D sys-glTexStorage2D sys5 drop ;		| target levels ifmt w h --
+
+| --- emulation of the DSA functions (OpenGL 4.5) that r3dv uses, with classic functions ---
+| It restores the binding that it changes. Textures: only GL_TEXTURE_2D (the only target r3dv creates).
+#dsa.b #dsa.c #dsa.d #dsa.e
+#prevtex 0
+#prevfb 0
+#prevbuf 0
+
+::glCreateFramebuffers | n 'ids --
+	sys-glCreateFramebuffers 0? ( drop glGenFramebuffers ; ) drop
+	sys-glCreateFramebuffers sys2 drop ;
+::glCreateTextures | target n 'ids --
+	sys-glCreateTextures 0? ( drop rot drop glGenTextures ; ) drop
+	sys-glCreateTextures sys3 drop ;
+::glTextureStorage2D | texture levels ifmt w h --
+	sys-glTextureStorage2D 0? ( drop
+		'dsa.e ! 'dsa.d ! 'dsa.c ! 'dsa.b !
+		$8069 'prevtex glGetIntegerv
+		$0DE1 swap glBindTexture
+		$0DE1 dsa.b dsa.c dsa.d dsa.e glTexStorage2D
+		$0DE1 prevtex glBindTexture ; ) drop
+	sys-glTextureStorage2D sys5 drop ;
+::glTextureParameteri | texture pname param --
+	sys-glTextureParameteri 0? ( drop
+		'dsa.c ! 'dsa.b !
+		$8069 'prevtex glGetIntegerv
+		$0DE1 swap glBindTexture
+		$0DE1 dsa.b dsa.c glTexParameteri
+		$0DE1 prevtex glBindTexture ; ) drop
+	sys-glTextureParameteri sys3 drop ;
+::glNamedFramebufferTexture | framebuffer attachment texture level --
+	sys-glNamedFramebufferTexture 0? ( drop
+		'dsa.d ! 'dsa.c ! 'dsa.b !
+		$8CA6 'prevfb glGetIntegerv
+		$8D40 swap glBindFramebuffer
+		$8D40 dsa.b $0DE1 dsa.c dsa.d glFramebufferTexture2D
+		$8D40 prevfb glBindFramebuffer ; ) drop
+	sys-glNamedFramebufferTexture sys4 drop ;
 ::glCheckNamedFramebufferStatus sys-glCheckNamedFramebufferStatus sys2 ;
 ::glNamedFramebufferDrawBuffers sys-glNamedFramebufferDrawBuffers sys3 drop ;
 ::glCreateVertexArrays sys-glCreateVertexArrays sys2 drop ;
 ::glCreateBuffers sys-glCreateBuffers sys2 drop ;
 ::glNamedBufferStorage sys-glNamedBufferStorage sys5 drop ;
-::glNamedBufferSubData sys-glNamedBufferSubData sys4 drop ;	| buffer offset size data --
+::glNamedBufferSubData | buffer offset size data --
+	sys-glNamedBufferSubData 0? ( drop
+		'dsa.d ! 'dsa.c ! 'dsa.b !
+		$8F37 'prevbuf glGetIntegerv
+		$8F37 swap glBindBuffer
+		$8F37 dsa.b dsa.c dsa.d glBufferSubData
+		$8F37 prevbuf glBindBuffer ; ) drop
+	sys-glNamedBufferSubData sys4 drop ;
 ::glVertexArrayVertexBuffer sys-glVertexArrayVertexBuffer sys5 drop ;
 ::glVertexArrayElementBuffer sys-glVertexArrayElementBuffer sys2 drop ;
 ::glEnableVertexArrayAttrib sys-glEnableVertexArrayAttrib sys2 drop ;
@@ -241,163 +311,167 @@
 ::glObjectLabel sys-glObjectLabel sys4 drop ;
 ::glDeleteFramebuffers sys-glDeleteFramebuffers sys2 drop ;
 ::glGenerateMipmap sys-glGenerateMipmap sys1 drop ;
-::glClipControl sys-glClipControl sys2 drop ;
+::glClipControl | origin depth --
+	sys-glClipControl 0? ( drop 2drop ; ) drop		| not available: the depth is [-1,1] and not [0,1] ( the shaders of r3dv expect [0,1] )
+	sys-glClipControl sys2 drop ;
 | --- API Initialization ---
 
 ::InitGLAPI
     0 SDL_GL_LoadLibrary
-	"glClearBufferfv" SDL_GL_GetProcAddress 'sys-glClearBufferfv !
-    "glGetError" SDL_GL_GetProcAddress 'sys-glGetError !
-    "glGetString" SDL_GL_GetProcAddress 'sys-glGetString !
-    "glCreateProgram" SDL_GL_GetProcAddress 'sys-glCreateProgram !
-    "glDeleteProgram" SDL_GL_GetProcAddress 'sys-glDeleteProgram !
-    "glUseProgram" SDL_GL_GetProcAddress 'sys-glUseProgram !
-    "glValidateProgram" SDL_GL_GetProcAddress 'sys-glValidateProgram !
-    "glAttachShader" SDL_GL_GetProcAddress 'sys-glAttachShader !
-    "glDetachShader" SDL_GL_GetProcAddress 'sys-glDetachShader !
-    "glLinkProgram" SDL_GL_GetProcAddress 'sys-glLinkProgram !
-    "glGetProgramiv" SDL_GL_GetProcAddress 'sys-glGetProgramiv !
-    "glGetShaderInfoLog" SDL_GL_GetProcAddress 'sys-glGetShaderInfoLog !
-    "glGetProgramInfoLog" SDL_GL_GetProcAddress 'sys-glGetProgramInfoLog !
-    "glGetAttribLocation" SDL_GL_GetProcAddress 'sys-glGetAttribLocation !
-    "glEnableVertexAttribArray" SDL_GL_GetProcAddress 'sys-glEnableVertexAttribArray !
-    "glUniform1i" SDL_GL_GetProcAddress 'sys-glUniform1i !
-	"glUniform1ui" SDL_GL_GetProcAddress 'sys-glUniform1ui !
-    "glGetUniformLocation" SDL_GL_GetProcAddress 'sys-glGetUniformLocation !
-    "glUniform1iv" SDL_GL_GetProcAddress 'sys-glUniform1iv !
-    "glUniform2iv" SDL_GL_GetProcAddress 'sys-glUniform2iv !
-    "glUniform3iv" SDL_GL_GetProcAddress 'sys-glUniform3iv !
-    "glUniform4iv" SDL_GL_GetProcAddress 'sys-glUniform4iv !
-    "glUniform1fv" SDL_GL_GetProcAddress 'sys-glUniform1fv !
-    "glUniform2fv" SDL_GL_GetProcAddress 'sys-glUniform2fv !
-    "glUniform3fv" SDL_GL_GetProcAddress 'sys-glUniform3fv !
-    "glUniform4fv" SDL_GL_GetProcAddress 'sys-glUniform4fv !
-    "glUniformMatrix4fv" SDL_GL_GetProcAddress 'sys-glUniformMatrix4fv !
-    "glUniformMatrix3fv" SDL_GL_GetProcAddress 'sys-glUniformMatrix3fv !
-    "glVertexAttrib1fv" SDL_GL_GetProcAddress 'sys-glVertexAttrib1fv !
-    "glVertexAttrib2fv" SDL_GL_GetProcAddress 'sys-glVertexAttrib2fv !
-    "glVertexAttrib3fv" SDL_GL_GetProcAddress 'sys-glVertexAttrib3fv !
-    "glVertexAttrib4fv" SDL_GL_GetProcAddress 'sys-glVertexAttrib4fv !
-    "glVertexAttribDivisor" SDL_GL_GetProcAddress 'sys-glVertexAttribDivisor !
-    "glBindAttribLocation" SDL_GL_GetProcAddress 'sys-glBindAttribLocation !
-    "glClearColor" SDL_GL_GetProcAddress 'sys-glClearColor !
-    "glDisableVertexAttribArray" SDL_GL_GetProcAddress 'sys-glDisableVertexAttribArray !
-    "glIsProgram" SDL_GL_GetProcAddress 'sys-glIsProgram !
-    "glIsShader" SDL_GL_GetProcAddress 'sys-glIsShader !
-    "glBindFragDataLocation" SDL_GL_GetProcAddress 'sys-glBindFragDataLocation !
-    "glActiveTexture" SDL_GL_GetProcAddress 'sys-glActiveTexture !
-    "glDeleteTexturesEXT" SDL_GL_GetProcAddress 'sys-glDeleteTextures !
-    "glVertexPointer" SDL_GL_GetProcAddress 'sys-glVertexPointer !
-    "glClear" SDL_GL_GetProcAddress 'sys-glClear !
-    "glDrawElements" SDL_GL_GetProcAddress 'sys-glDrawElements !
-    "glDrawElementsInstanced" SDL_GL_GetProcAddress 'sys-glDrawElementsInstanced !
-    "glDrawArrays" SDL_GL_GetProcAddress 'sys-glDrawArrays !
-    "glDrawArraysInstanced" SDL_GL_GetProcAddress 'sys-glDrawArraysInstanced !
-    "glGenTextures" SDL_GL_GetProcAddress 'sys-glGenTextures !
-    "glBindTexture" SDL_GL_GetProcAddress 'sys-glBindTexture !
-    "glTexImage2D" SDL_GL_GetProcAddress 'sys-glTexImage2D !
-    "glTexParameteri" SDL_GL_GetProcAddress 'sys-glTexParameteri !
-    "glTexSubImage2D" SDL_GL_GetProcAddress 'sys-glTexSubImage2D !
-    "glEnable" SDL_GL_GetProcAddress 'sys-glEnable !
-    "glDisable" SDL_GL_GetProcAddress 'sys-glDisable !
-    "glBlendFunc" SDL_GL_GetProcAddress 'sys-glBlendFunc !
-    "glViewport" SDL_GL_GetProcAddress 'sys-glViewport !
-    "glScissor" SDL_GL_GetProcAddress 'sys-glScissor !
-    "glDepthFunc" SDL_GL_GetProcAddress 'sys-glDepthFunc !
-    "glCreateShader" SDL_GL_GetProcAddress 'sys-glCreateShader !
-    "glDeleteShader" SDL_GL_GetProcAddress 'sys-glDeleteShader !
-    "glShaderSource" SDL_GL_GetProcAddress 'sys-glShaderSource !
-    "glCompileShader" SDL_GL_GetProcAddress 'sys-glCompileShader !
-    "glGetShaderiv" SDL_GL_GetProcAddress 'sys-glGetShaderiv !
-    "glGenBuffers" SDL_GL_GetProcAddress 'sys-glGenBuffers !
-    "glBindBuffer" SDL_GL_GetProcAddress 'sys-glBindBuffer !
-    "glBindRenderbuffer" SDL_GL_GetProcAddress 'sys-glBindRenderbuffer !
-    "glBufferData" SDL_GL_GetProcAddress 'sys-glBufferData !
-    "glGetTexImage" SDL_GL_GetProcAddress 'sys-glGetTexImage !
-    "glBufferSubData" SDL_GL_GetProcAddress 'sys-glBufferSubData !
-    "glVertexAttribPointer" SDL_GL_GetProcAddress 'sys-glVertexAttribPointer !
-    "glVertexAttribIPointer" SDL_GL_GetProcAddress 'sys-glVertexAttribIPointer !
-    "glMapBuffer" SDL_GL_GetProcAddress 'sys-glMapBuffer !
-    "glUnmapBuffer" SDL_GL_GetProcAddress 'sys-glUnmapBuffer !
-    "glGetUniformBlockIndex" SDL_GL_GetProcAddress 'sys-glGetUniformBlockIndex !
-    "glUniformBlockBinding" SDL_GL_GetProcAddress 'sys-glUniformBlockBinding !
-    "glBindBufferBase" SDL_GL_GetProcAddress 'sys-glBindBufferBase !
-    "glGenVertexArrays" SDL_GL_GetProcAddress 'sys-glGenVertexArrays !
-    "glBindVertexArray" SDL_GL_GetProcAddress 'sys-glBindVertexArray !
-    "glDeleteBuffers" SDL_GL_GetProcAddress 'sys-glDeleteBuffers !
-    "glDeleteVertexArrays" SDL_GL_GetProcAddress 'sys-glDeleteVertexArrays !
-    "glBegin" SDL_GL_GetProcAddress 'sys-glBegin !
-    "glEnd" SDL_GL_GetProcAddress 'sys-glEnd !
-    "glColor4ubv" SDL_GL_GetProcAddress 'sys-glColor4ubv !
-    "glVertex3fv" SDL_GL_GetProcAddress 'sys-glVertex3fv !
-    "glTexCoord2fv" SDL_GL_GetProcAddress 'sys-glTexCoord2fv !
-    "glVertex2fv" SDL_GL_GetProcAddress 'sys-glVertex2fv !
-    "glGenFramebuffers" SDL_GL_GetProcAddress 'sys-glGenFramebuffers !
-    "glTexParameterfv" SDL_GL_GetProcAddress 'sys-glTexParameterfv !
-    "glBindFramebuffer" SDL_GL_GetProcAddress 'sys-glBindFramebuffer !
-    "glFramebufferTexture2D" SDL_GL_GetProcAddress 'sys-glFramebufferTexture2D !
-    "glDrawBuffer" SDL_GL_GetProcAddress 'sys-glDrawBuffer !
-    "glReadBuffer" SDL_GL_GetProcAddress 'sys-glReadBuffer !
-    "glPixelStorei" SDL_GL_GetProcAddress 'sys-glPixelStorei !
-    "glRenderbufferStorage" SDL_GL_GetProcAddress 'sys-glRenderbufferStorage !
-    "glFramebufferRenderbuffer" SDL_GL_GetProcAddress 'sys-glFramebufferRenderbuffer !
-    "glGenRenderbuffers" SDL_GL_GetProcAddress 'sys-glGenRenderbuffers !
-    "glGenQueries" SDL_GL_GetProcAddress 'sys-glGenQueries !
-    "glDeleteQueries" SDL_GL_GetProcAddress 'sys-glDeleteQueries !
-    "glBeginQuery" SDL_GL_GetProcAddress 'sys-glBeginQuery !
-    "glEndQuery" SDL_GL_GetProcAddress 'sys-glEndQuery !
-    "glGetQueryObjectuiv" SDL_GL_GetProcAddress 'sys-glGetQueryObjectuiv !
-    "glFenceSync" SDL_GL_GetProcAddress 'sys-glFenceSync !
-    "glClientWaitSync" SDL_GL_GetProcAddress 'sys-glClientWaitSync !
-    "glDeleteSync" SDL_GL_GetProcAddress 'sys-glDeleteSync !
-    "glBufferStorage" SDL_GL_GetProcAddress 'sys-glBufferStorage !
-    "glMapBufferRange" SDL_GL_GetProcAddress 'sys-glMapBufferRange !
-    "glClearNamedFramebufferfv" SDL_GL_GetProcAddress 'sys-glClearNamedFramebufferfv !
-    "glCreateFramebuffers" SDL_GL_GetProcAddress 'sys-glCreateFramebuffers !
-    "glCreateTextures" SDL_GL_GetProcAddress 'sys-glCreateTextures !
-    "glTextureStorage2D" SDL_GL_GetProcAddress 'sys-glTextureStorage2D !
-    "glTextureParameteri" SDL_GL_GetProcAddress 'sys-glTextureParameteri !
-    "glNamedFramebufferTexture" SDL_GL_GetProcAddress 'sys-glNamedFramebufferTexture !
-    "glCheckNamedFramebufferStatus" SDL_GL_GetProcAddress 'sys-glCheckNamedFramebufferStatus !
-    "glNamedFramebufferDrawBuffers" SDL_GL_GetProcAddress 'sys-glNamedFramebufferDrawBuffers !
-    "glCreateVertexArrays" SDL_GL_GetProcAddress 'sys-glCreateVertexArrays !
-    "glCreateBuffers" SDL_GL_GetProcAddress 'sys-glCreateBuffers !
-    "glNamedBufferStorage" SDL_GL_GetProcAddress 'sys-glNamedBufferStorage !
-    "glNamedBufferSubData" SDL_GL_GetProcAddress 'sys-glNamedBufferSubData !
-    "glVertexArrayVertexBuffer" SDL_GL_GetProcAddress 'sys-glVertexArrayVertexBuffer !
-    "glVertexArrayElementBuffer" SDL_GL_GetProcAddress 'sys-glVertexArrayElementBuffer !
-    "glEnableVertexArrayAttrib" SDL_GL_GetProcAddress 'sys-glEnableVertexArrayAttrib !
-    "glVertexArrayAttribFormat" SDL_GL_GetProcAddress 'sys-glVertexArrayAttribFormat !
-    "glVertexArrayAttribBinding" SDL_GL_GetProcAddress 'sys-glVertexArrayAttribBinding !
-    "glBindTextures" SDL_GL_GetProcAddress 'sys-glBindTextures !
+	"glGetIntegerv" glproc 'sys-glGetIntegerv !
+	"glTexStorage2D" glproc 'sys-glTexStorage2D !
+	"glClearBufferfv" glproc 'sys-glClearBufferfv !
+    "glGetError" glproc 'sys-glGetError !
+    "glGetString" glproc 'sys-glGetString !
+    "glCreateProgram" glproc 'sys-glCreateProgram !
+    "glDeleteProgram" glproc 'sys-glDeleteProgram !
+    "glUseProgram" glproc 'sys-glUseProgram !
+    "glValidateProgram" glproc 'sys-glValidateProgram !
+    "glAttachShader" glproc 'sys-glAttachShader !
+    "glDetachShader" glproc 'sys-glDetachShader !
+    "glLinkProgram" glproc 'sys-glLinkProgram !
+    "glGetProgramiv" glproc 'sys-glGetProgramiv !
+    "glGetShaderInfoLog" glproc 'sys-glGetShaderInfoLog !
+    "glGetProgramInfoLog" glproc 'sys-glGetProgramInfoLog !
+    "glGetAttribLocation" glproc 'sys-glGetAttribLocation !
+    "glEnableVertexAttribArray" glproc 'sys-glEnableVertexAttribArray !
+    "glUniform1i" glproc 'sys-glUniform1i !
+	"glUniform1ui" glproc 'sys-glUniform1ui !
+    "glGetUniformLocation" glproc 'sys-glGetUniformLocation !
+    "glUniform1iv" glproc 'sys-glUniform1iv !
+    "glUniform2iv" glproc 'sys-glUniform2iv !
+    "glUniform3iv" glproc 'sys-glUniform3iv !
+    "glUniform4iv" glproc 'sys-glUniform4iv !
+    "glUniform1fv" glproc 'sys-glUniform1fv !
+    "glUniform2fv" glproc 'sys-glUniform2fv !
+    "glUniform3fv" glproc 'sys-glUniform3fv !
+    "glUniform4fv" glproc 'sys-glUniform4fv !
+    "glUniformMatrix4fv" glproc 'sys-glUniformMatrix4fv !
+    "glUniformMatrix3fv" glproc 'sys-glUniformMatrix3fv !
+    "glVertexAttrib1fv" glproc 'sys-glVertexAttrib1fv !
+    "glVertexAttrib2fv" glproc 'sys-glVertexAttrib2fv !
+    "glVertexAttrib3fv" glproc 'sys-glVertexAttrib3fv !
+    "glVertexAttrib4fv" glproc 'sys-glVertexAttrib4fv !
+    "glVertexAttribDivisor" glproc 'sys-glVertexAttribDivisor !
+    "glBindAttribLocation" glproc 'sys-glBindAttribLocation !
+    "glClearColor" glproc 'sys-glClearColor !
+    "glDisableVertexAttribArray" glproc 'sys-glDisableVertexAttribArray !
+    "glIsProgram" glproc 'sys-glIsProgram !
+    "glIsShader" glproc 'sys-glIsShader !
+    "glBindFragDataLocation" glproc 'sys-glBindFragDataLocation !
+    "glActiveTexture" glproc 'sys-glActiveTexture !
+    "glDeleteTexturesEXT" glproc 'sys-glDeleteTextures !
+    "glVertexPointer" glproc 'sys-glVertexPointer !
+    "glClear" glproc 'sys-glClear !
+    "glDrawElements" glproc 'sys-glDrawElements !
+    "glDrawElementsInstanced" glproc 'sys-glDrawElementsInstanced !
+    "glDrawArrays" glproc 'sys-glDrawArrays !
+    "glDrawArraysInstanced" glproc 'sys-glDrawArraysInstanced !
+    "glGenTextures" glproc 'sys-glGenTextures !
+    "glBindTexture" glproc 'sys-glBindTexture !
+    "glTexImage2D" glproc 'sys-glTexImage2D !
+    "glTexParameteri" glproc 'sys-glTexParameteri !
+    "glTexSubImage2D" glproc 'sys-glTexSubImage2D !
+    "glEnable" glproc 'sys-glEnable !
+    "glDisable" glproc 'sys-glDisable !
+    "glBlendFunc" glproc 'sys-glBlendFunc !
+    "glViewport" glproc 'sys-glViewport !
+    "glScissor" glproc 'sys-glScissor !
+    "glDepthFunc" glproc 'sys-glDepthFunc !
+    "glCreateShader" glproc 'sys-glCreateShader !
+    "glDeleteShader" glproc 'sys-glDeleteShader !
+    "glShaderSource" glproc 'sys-glShaderSource !
+    "glCompileShader" glproc 'sys-glCompileShader !
+    "glGetShaderiv" glproc 'sys-glGetShaderiv !
+    "glGenBuffers" glproc 'sys-glGenBuffers !
+    "glBindBuffer" glproc 'sys-glBindBuffer !
+    "glBindRenderbuffer" glproc 'sys-glBindRenderbuffer !
+    "glBufferData" glproc 'sys-glBufferData !
+    "glGetTexImage" glproc 'sys-glGetTexImage !
+    "glBufferSubData" glproc 'sys-glBufferSubData !
+    "glVertexAttribPointer" glproc 'sys-glVertexAttribPointer !
+    "glVertexAttribIPointer" glproc 'sys-glVertexAttribIPointer !
+    "glMapBuffer" glproc 'sys-glMapBuffer !
+    "glUnmapBuffer" glproc 'sys-glUnmapBuffer !
+    "glGetUniformBlockIndex" glproc 'sys-glGetUniformBlockIndex !
+    "glUniformBlockBinding" glproc 'sys-glUniformBlockBinding !
+    "glBindBufferBase" glproc 'sys-glBindBufferBase !
+    "glGenVertexArrays" glproc 'sys-glGenVertexArrays !
+    "glBindVertexArray" glproc 'sys-glBindVertexArray !
+    "glDeleteBuffers" glproc 'sys-glDeleteBuffers !
+    "glDeleteVertexArrays" glproc 'sys-glDeleteVertexArrays !
+    "glBegin" glproc 'sys-glBegin !
+    "glEnd" glproc 'sys-glEnd !
+    "glColor4ubv" glproc 'sys-glColor4ubv !
+    "glVertex3fv" glproc 'sys-glVertex3fv !
+    "glTexCoord2fv" glproc 'sys-glTexCoord2fv !
+    "glVertex2fv" glproc 'sys-glVertex2fv !
+    "glGenFramebuffers" glproc 'sys-glGenFramebuffers !
+    "glTexParameterfv" glproc 'sys-glTexParameterfv !
+    "glBindFramebuffer" glproc 'sys-glBindFramebuffer !
+    "glFramebufferTexture2D" glproc 'sys-glFramebufferTexture2D !
+    "glDrawBuffer" glproc 'sys-glDrawBuffer !
+    "glReadBuffer" glproc 'sys-glReadBuffer !
+    "glPixelStorei" glproc 'sys-glPixelStorei !
+    "glRenderbufferStorage" glproc 'sys-glRenderbufferStorage !
+    "glFramebufferRenderbuffer" glproc 'sys-glFramebufferRenderbuffer !
+    "glGenRenderbuffers" glproc 'sys-glGenRenderbuffers !
+    "glGenQueries" glproc 'sys-glGenQueries !
+    "glDeleteQueries" glproc 'sys-glDeleteQueries !
+    "glBeginQuery" glproc 'sys-glBeginQuery !
+    "glEndQuery" glproc 'sys-glEndQuery !
+    "glGetQueryObjectuiv" glproc 'sys-glGetQueryObjectuiv !
+    "glFenceSync" glproc 'sys-glFenceSync !
+    "glClientWaitSync" glproc 'sys-glClientWaitSync !
+    "glDeleteSync" glproc 'sys-glDeleteSync !
+    "glBufferStorage" glproc 'sys-glBufferStorage !
+    "glMapBufferRange" glproc 'sys-glMapBufferRange !
+    "glClearNamedFramebufferfv" glproc 'sys-glClearNamedFramebufferfv !
+    "glCreateFramebuffers" glproc 'sys-glCreateFramebuffers !
+    "glCreateTextures" glproc 'sys-glCreateTextures !
+    "glTextureStorage2D" glproc 'sys-glTextureStorage2D !
+    "glTextureParameteri" glproc 'sys-glTextureParameteri !
+    "glNamedFramebufferTexture" glproc 'sys-glNamedFramebufferTexture !
+    "glCheckNamedFramebufferStatus" glproc 'sys-glCheckNamedFramebufferStatus !
+    "glNamedFramebufferDrawBuffers" glproc 'sys-glNamedFramebufferDrawBuffers !
+    "glCreateVertexArrays" glproc 'sys-glCreateVertexArrays !
+    "glCreateBuffers" glproc 'sys-glCreateBuffers !
+    "glNamedBufferStorage" glproc 'sys-glNamedBufferStorage !
+    "glNamedBufferSubData" glproc 'sys-glNamedBufferSubData !
+    "glVertexArrayVertexBuffer" glproc 'sys-glVertexArrayVertexBuffer !
+    "glVertexArrayElementBuffer" glproc 'sys-glVertexArrayElementBuffer !
+    "glEnableVertexArrayAttrib" glproc 'sys-glEnableVertexArrayAttrib !
+    "glVertexArrayAttribFormat" glproc 'sys-glVertexArrayAttribFormat !
+    "glVertexArrayAttribBinding" glproc 'sys-glVertexArrayAttribBinding !
+    "glBindTextures" glproc 'sys-glBindTextures !
 	
-    "glProgramUniform1i" SDL_GL_GetProcAddress 'sys-glProgramUniform1i !
-    "glBindBufferRange" SDL_GL_GetProcAddress 'sys-glBindBufferRange !
-    "glVertexAttribFormat" SDL_GL_GetProcAddress 'sys-glVertexAttribFormat !
-    "glVertexAttribBinding" SDL_GL_GetProcAddress 'sys-glVertexAttribBinding !
-    "glVertexBindingDivisor" SDL_GL_GetProcAddress 'sys-glVertexBindingDivisor !
-    "glColorMask" SDL_GL_GetProcAddress 'sys-glColorMask !
-    "glDepthMask" SDL_GL_GetProcAddress 'sys-glDepthMask !
-    "glCullFace" SDL_GL_GetProcAddress 'sys-glCullFace !
-    "glFrontFace" SDL_GL_GetProcAddress 'sys-glFrontFace !
-    "glBlitFramebuffer" SDL_GL_GetProcAddress 'sys-glBlitFramebuffer !
-    "glDrawBuffers" SDL_GL_GetProcAddress 'sys-glDrawBuffers !
-    "glCheckFramebufferStatus" SDL_GL_GetProcAddress 'sys-glCheckFramebufferStatus !
-    "glDeleteRenderbuffers" SDL_GL_GetProcAddress 'sys-glDeleteRenderbuffers !
+    "glProgramUniform1i" glproc 'sys-glProgramUniform1i !
+    "glBindBufferRange" glproc 'sys-glBindBufferRange !
+    "glVertexAttribFormat" glproc 'sys-glVertexAttribFormat !
+    "glVertexAttribBinding" glproc 'sys-glVertexAttribBinding !
+    "glVertexBindingDivisor" glproc 'sys-glVertexBindingDivisor !
+    "glColorMask" glproc 'sys-glColorMask !
+    "glDepthMask" glproc 'sys-glDepthMask !
+    "glCullFace" glproc 'sys-glCullFace !
+    "glFrontFace" glproc 'sys-glFrontFace !
+    "glBlitFramebuffer" glproc 'sys-glBlitFramebuffer !
+    "glDrawBuffers" glproc 'sys-glDrawBuffers !
+    "glCheckFramebufferStatus" glproc 'sys-glCheckFramebufferStatus !
+    "glDeleteRenderbuffers" glproc 'sys-glDeleteRenderbuffers !
 	
-	"glClearDepth" SDL_GL_GetProcAddress 'sys-glClearDepth !
-    "glDebugMessageCallback" SDL_GL_GetProcAddress 'sys-glDebugMessageCallback !
-    "glDebugMessageControl" SDL_GL_GetProcAddress 'sys-glDebugMessageControl !
-    "glGetBufferSubData" SDL_GL_GetProcAddress 'sys-glGetBufferSubData !
-    "glUniform1f" SDL_GL_GetProcAddress 'sys-glUniform1f !
-    "glUniform2f" SDL_GL_GetProcAddress 'sys-glUniform2f !
-    "glUniform3f" SDL_GL_GetProcAddress 'sys-glUniform3f !
-    "glUniform4f" SDL_GL_GetProcAddress 'sys-glUniform4f !
-    "glTexImage1D" SDL_GL_GetProcAddress 'sys-glTexImage1D !
-    "glObjectLabel" SDL_GL_GetProcAddress 'sys-glObjectLabel !
-    "glDeleteFramebuffers" SDL_GL_GetProcAddress 'sys-glDeleteFramebuffers !
-	"glGenerateMipmap" SDL_GL_GetProcAddress 'sys-glGenerateMipmap !
-	"glClipControl" SDL_GL_GetProcAddress 'sys-glClipControl !
+	"glClearDepth" glproc 'sys-glClearDepth !
+    "glDebugMessageCallback" glproc 'sys-glDebugMessageCallback !
+    "glDebugMessageControl" glproc 'sys-glDebugMessageControl !
+    "glGetBufferSubData" glproc 'sys-glGetBufferSubData !
+    "glUniform1f" glproc 'sys-glUniform1f !
+    "glUniform2f" glproc 'sys-glUniform2f !
+    "glUniform3f" glproc 'sys-glUniform3f !
+    "glUniform4f" glproc 'sys-glUniform4f !
+    "glTexImage1D" glproc 'sys-glTexImage1D !
+    "glObjectLabel" glproc 'sys-glObjectLabel !
+    "glDeleteFramebuffers" glproc 'sys-glDeleteFramebuffers !
+	"glGenerateMipmap" glproc 'sys-glGenerateMipmap !
+	"glClipControl" glproc 'sys-glClipControl !
     ;
 
 | --- SDL2 Context and Initialization ---

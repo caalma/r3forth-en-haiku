@@ -56,6 +56,15 @@ Ajustes que evitan evitan bloqueo al salir y falta de salida de audio (generalme
     ./r3/r3/audio/smtest.r3
     ./r3/r3/audio/supermix.r3
 
+Ajuste para la compilación nativa:
+
+    ./r3/r3/d4/r3ir.r3
+
+Ajuste para adaptación de funciones no presentes en opengl de Haiku.
+
+    ./r3/r3/lib/sdl2gl.r3
+
+
 **Archivos nuevos**
 
 Para resolver particularidades de la terminal en Haiku:
@@ -67,6 +76,9 @@ Diagnóstico de uso de recursos de audio:
 
     ./r3/r3/audio/audiodiag.r3
 
+Diagóstico de libreria gl:
+
+    ./r3/r3/r3dv/gldiag.r3
 
 Propios para compilación nativa en Haiku, y automatización de la compilación desde consola:
 

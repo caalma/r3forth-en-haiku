@@ -21,18 +21,20 @@ They can also be compiled using the `compile.sh` script. For example: `compile.s
 ---
 
 # What works
-+ Almost all terminal programs.
++ Almost all terminal-based programs.
 + Almost all SDL2 programs.
 + Almost all OpenGL programs.
-+ Native compilation with Nasm.
-+ Reading the system file list.
-+ Animations.
++ Native compilation using NASM.
++ Reading system file lists.
 + main.r3
-
-# What doesn't work yet
++ Animations.
++ r3dv programs (though very slow, as some OpenGL functions must be recreated).
 + Sound synthesis.
-+ There are some warnings when compiling r3.cpp and r3d.cpp.
-+ r3haid - it compiles but fails at runtime.
+
+# What does not yet work
++ Full integration with native OpenGL.
++ There are some warnings during the compilation of r3.cpp and r3d.cpp.
++ r3haid – it compiles, but fails during execution.
 
 # TODO
 + Make a complete, detailed list of the working software.

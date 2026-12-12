@@ -130,8 +130,12 @@
 :,stg | k -- ; scratch cell k of the data stack, above the frame of the spills ( only in the tail of a block )
 	"qword[rbp+" ,s spb nspill + 1+ + 3 << ,d "]" ,s ;
 
+|:,cte | v --
+|	dup 32 << 32 >> <>? ( "$" ,s ,h ; ) ,d ;
+
 :,cte | v --
-	dup 32 << 32 >> <>? ( "$" ,s ,h ; ) ,d ;
+	dup 32 << 32 >> <>? ( "0x" ,s ,h ; ) ,d ;		| 0x..: valid in fasm and nasm
+
 
 :,lbl | v --		| value = offset<<34 | class<<32 | index
 	dup 32 >>> $3 and 'lpre nth ,s
@@ -1460,13 +1464,27 @@
 |---------------------------------------------------------------
 | CALL OF A WORD AT RUNTIME, IN?
 |---------------------------------------------------------------
+#xlab 0				| unique labels for the call of EX ( fasm @@ / @f do not exist in nasm )
+
+|:v.ex | -- f
+|  0 vtop 'bv ! 3 =? ( drop vpop 2drop vs.norm ib "call " ,s bv ,lbl ie opt.ins 1 ; ) drop
+|  "H||C|mov %0,#0" vop drop
+|  vpop 'bv ! drop
+|  bv 'keepid !
+|  vs.norm
+|  "test rcx,rcx" ins1 "jz @f" ins1 "call rcx" ins1 "@@:" ins1 1 ;
+
 :v.ex | -- f
 	0 vtop 'bv ! 3 =? ( drop vpop 2drop vs.norm ib "call " ,s bv ,lbl ie opt.ins 1 ; ) drop
 	"H||C|mov %0,#0" vop drop
 	vpop 'bv ! drop
 	bv 'keepid !
 	vs.norm
-	"test rcx,rcx" ins1 "jz @f" ins1 "call rcx" ins1 "@@:" ins1 1 ;
+	"test rcx,rcx" ins1
+	1 'xlab +! ib "jz x_" ,s xlab ,h ie opt.ins
+	"call rcx" ins1
+	ib "x_" ,s xlab ,h ":" ,s ie opt.ins 1 ;
+
 
 :v.in | -- f
 	vpop 'cv ! 'ck ! vpop 'bv ! 'bk !
